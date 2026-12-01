@@ -32,6 +32,7 @@ extern "C" {
 #include <unistd.h>
 #include <time.h>
 #include <strings.h>
+#include <ctype.h>
 
 
 namespace {
@@ -349,6 +350,7 @@ struct MOne {
     bool fkFresh[2] = {true, true};
     double lastPick = 0;                          // when a Q-Link last picked a sound (program / combi reports wait)                         // the proxy value MPC holds (last sent or read back)                      // last proxy move per knob (fast turn -> bigger steps)
     int pend[48]; int nPend = 0;                  // PARAMS indices to report to MPC (proxies, their targets, selectors)
+    double stateAt = -100;                        // when a project state was last restored (the host re-selecting its own preset right after is ignored)
     double bornS = 0;                             // when create() ran (the Library auto-switch waits 3 s)
     uint8_t global[21];
     uint8_t progs[m1::kPrograms * m1::kProgLen];
@@ -1003,8 +1005,128 @@ void q_follow(MOne* m, const char* k) {
 }
 
 void set_param_(void* i, const char* k, const char* v);
+
+// ---------------------------------------------------------------- project state
+// MPC saves a plugin's "state" chunk with the project and hands it back when the project is opened (it does not save
+// the plugin's parameters). One line of text: the sound (mode, program, combination), the Library bank by NAME (author
+// and bank, so a changed bank list can't shift it), the volume, the quick-edit macros and the FX page's block.
+struct StBuf { char* p; int cap; int len; };
+void st_add(StBuf& b, const char* fmt, ...) {
+    if (b.len >= b.cap - 1) return;
+    va_list ap; va_start(ap, fmt);
+    const int r = vsnprintf(b.p + b.len, (size_t)(b.cap - b.len), fmt, ap);
+    va_end(ap);
+    if (r > 0) b.len = r < b.cap - b.len ? b.len + r : b.cap - 1;
+}
+void st_name(StBuf& b, const char* key, const char* v) {   // percent-encoded: nothing but letters, digits . _ -
+    st_add(b, ";%s=", key);
+    for (; *v; ++v) {
+        const unsigned char c = (unsigned char)*v;
+        if (isalnum(c) || c == '.' || c == '_' || c == '-') st_add(b, "%c", c); else st_add(b, "%%%02X", c);
+    }
+}
+void st_unescape(char* s) {
+    char* o = s;
+    for (const char* q = s; *q; ++q) {
+        if (q[0] == '%' && isxdigit((unsigned char)q[1]) && isxdigit((unsigned char)q[2])) {
+            char h[3] = {q[1], q[2], 0}; *o++ = (char)strtol(h, nullptr, 16); q += 2;
+        } else *o++ = *q;
+    }
+    *o = 0;
+}
+int state_get(MOne* m, char* buf, int n) {
+    buf[0] = 0;
+    StBuf b{buf, n, 0};
+    st_add(b, "M1S1;m=%d;p=%d;c=%d;v=%.1f;s=%d;ai=%d;bi=%d;fo=%d;fm=%d", m->mode, m->program, m->combi, m->volDb,
+           m->libSrc, m->libAuthor, m->libBank, m->fxOn ? 1 : 0, (int)m->fxOffMask);
+    if (g_nAuth > 0) {
+        const int a = clampi(m->libAuthor, 0, g_nAuth - 1);
+        if (g_auth[a].count > 0) {
+            st_name(b, "an", g_auth[a].name);
+            st_name(b, "bn", g_bank[g_auth[a].first + clampi(m->libBank, 0, g_auth[a].count - 1)].name);
+        }
+    }
+    st_add(b, ";mac=");
+    for (int j = 0; j < kMacros; ++j) st_add(b, "%s%d", j ? "," : "", m->macro[j]);
+    st_add(b, ";fx=");
+    for (int k = 0; k < m1::kFxBlockLen; ++k) st_add(b, "%02x", m->fxUser[k]);
+    return b.len > 0 ? b.len : 1;
+}
+void state_set(MOne* m, const char* st) {
+    if (!st || strncmp(st, "M1S1;", 5)) return;      // an empty or unknown chunk (a project from before 1.3.3): keep the defaults
+    char tmp[2048]; snprintf(tmp, sizeof tmp, "%s", st);
+    int mode = -1, prog = -1, combi = -1, src = -1, ai = -1, bi = -1, fo = -1, fm = -1;
+    int mac[kMacros]; bool haveMac = false, haveFx = false, haveVol = false;
+    float vol = 0; uint8_t fx[m1::kFxBlockLen] = {0};
+    char an[64] = "", bn[64] = "";
+    char* sp = nullptr;
+    for (char* tok = strtok_r(tmp + 5, ";", &sp); tok; tok = strtok_r(nullptr, ";", &sp)) {
+        char* eq = strchr(tok, '='); if (!eq) continue;
+        *eq = 0; const char* k = tok; char* v = eq + 1;
+        if (!strcmp(k, "m")) mode = atoi(v);
+        else if (!strcmp(k, "p")) prog = atoi(v);
+        else if (!strcmp(k, "c")) combi = atoi(v);
+        else if (!strcmp(k, "v")) { vol = (float)atof(v); haveVol = true; }
+        else if (!strcmp(k, "s")) src = atoi(v);
+        else if (!strcmp(k, "ai")) ai = atoi(v);
+        else if (!strcmp(k, "bi")) bi = atoi(v);
+        else if (!strcmp(k, "fo")) fo = atoi(v);
+        else if (!strcmp(k, "fm")) fm = atoi(v);
+        else if (!strcmp(k, "an")) { st_unescape(v); snprintf(an, sizeof an, "%s", v); }
+        else if (!strcmp(k, "bn")) { st_unescape(v); snprintf(bn, sizeof bn, "%s", v); }
+        else if (!strcmp(k, "mac")) {
+            int j = 0;
+            for (const char* q = v; j < kMacros && *q;) { mac[j++] = atoi(q); q = strchr(q, ','); if (!q) break; ++q; }
+            haveMac = j == kMacros;
+        } else if (!strcmp(k, "fx") && (int)strlen(v) == 2 * m1::kFxBlockLen) {
+            haveFx = true;
+            for (int j = 0; j < m1::kFxBlockLen && haveFx; ++j) {
+                if (!isxdigit((unsigned char)v[2 * j]) || !isxdigit((unsigned char)v[2 * j + 1])) { haveFx = false; break; }
+                char h[3] = {v[2 * j], v[2 * j + 1], 0}; fx[j] = (uint8_t)strtol(h, nullptr, 16);
+            }
+        }
+    }
+    char t[32];
+    // 1. the Library bank, found by name (the numbers only when the project saved no names)
+    if (src >= 0) set_param_(m, "lib_src", src ? "1" : "0");
+    if (src == 1 && g_nAuth > 0) {
+        int ra = -1, rb = 0;
+        if (an[0]) {
+            for (int a = 0; a < g_nAuth; ++a) if (!strcasecmp(g_auth[a].name, an)) {
+                ra = a;
+                for (int q = 0; q < g_auth[a].count; ++q) if (!strcasecmp(g_bank[g_auth[a].first + q].name, bn)) { rb = q; break; }
+                break;
+            }
+        } else if (ai >= 0) { ra = ai; rb = bi < 0 ? 0 : bi; }
+        if (ra >= 0) {           // a bank that is gone: stay on what this M-One opens on
+            lib_param_set(m, "aidx", ra);
+            lib_param_set(m, "bidx", rb);
+        }
+    }
+    // 2. the sound
+    if (mode >= 0) set_param_(m, "mode", mode ? "1" : "0");
+    if (prog >= 0) { snprintf(t, sizeof t, "%d", prog); set_param_(m, "program", t); }
+    if (combi >= 0) { snprintf(t, sizeof t, "%d", combi); set_param_(m, "combi", t); }
+    page_follow(m);
+    // 3. volume, the FX page, then the macros (they are laid over the FX block)
+    if (haveVol) m->volDb = vol < -24.0f ? -24.0f : (vol > 6.0f ? 6.0f : vol);
+    if (fo >= 0 && (fo != 0) != m->fxOn) set_param_(m, "fx", fo ? "1" : "0");
+    if (!m->noRom && haveFx) {
+        memcpy(m->fxUser, fx, sizeof m->fxUser);
+        if (fm >= 0) m->fxOffMask = (uint8_t)fm;
+        fx_mark(m); fx_apply(m, true);
+    }
+    if (haveMac) for (int j = 0; j < kMacros; ++j) { snprintf(t, sizeof t, "%d", mac[j]); set_param_(m, kMacroKeys[j], t); }
+    m->changed |= 1u | 2u | kChgSound | kChgLibSrc;          // tell MPC what it is on now (its preset number, the Library boxes)
+    m->hlReport |= 12;
+    m->stateAt = now_s();
+}
+
 void set_param(void* i, const char* k, const char* v) {
     MOne* m = static_cast<MOne*>(i);
+    if (!strcmp(k, "state")) { state_set(m, v); return; }
+    if (now_s() - m->stateAt < 2.0 && (!strcmp(k, "program") || !strcmp(k, "combi") || !strcmp(k, "mode") || !strcmp(k, "sound") ||
+                                        !strcmp(k, "lib_src") || !strcmp(k, "lib_aidx") || !strcmp(k, "lib_bidx"))) return;   // the host's own preset / defaults arriving right after the project state
     if (!strncmp(k, "fx", 2) || !strncmp(k, "fk", 2) || !strncmp(k, "gk", 2) || !strcmp(k, "q_fx")) m->fkFresh[0] = m->fkFresh[1] = true;   // FX in use: its Q-Link names follow again
     if (q_set(m, k, v)) return;
     set_param_(i, k, v);
@@ -1078,6 +1200,7 @@ void set_param_(void* i, const char* k, const char* v) {
 
 int get_param(void* i, const char* k, char* buf, int n) {
     MOne* m = static_cast<MOne*>(i);
+    if (!strcmp(k, "state")) return state_get(m, buf, n);
     { int len; if (q_get(m, k, buf, n, &len)) return len; }
     char nm[16];
     if (m->noRom) {

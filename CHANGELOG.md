@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3
+- New: the project now remembers your sound. Save a project, reopen it, and M-One comes back on the same Factory/Library source,
+  author and bank (found by name, so adding or removing banks later doesn't move it), mode, program or combi, volume, the
+  quick-edit knobs and the FX page. Before, a reopened project always came back on the default sound. Projects saved with
+  an older version open as before.
+- The installer is the same as 1.3.2 (your own banks are kept on upgrade).
+
 ## 1.3.2
 - Fix: updating with `install.sh` deleted your own banks (`Content/Banks/<author>/*.m1b`, e.g. made with `tools/syx2m1b.py`), so the
   Library went back to showing only the Preview bank. Your own bank files are now kept on every upgrade (the installer says

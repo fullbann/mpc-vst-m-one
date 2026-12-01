@@ -1,5 +1,5 @@
-[M-One-1.3.2-mpc-aarch64.zip](https://github.com/fullbann/mpc-vst-m-one/releases/download/v1.3.2/M-One-1.3.2-mpc-aarch64.zip)
-[M-One-1.3.2-mpc-armv7.zip](https://github.com/fullbann/mpc-vst-m-one/releases/download/v1.3.2/M-One-1.3.2-mpc-armv7.zip)
+[M-One-1.3.3-mpc-aarch64.zip](https://github.com/fullbann/mpc-vst-m-one/releases/download/v1.3.3/M-One-1.3.3-mpc-aarch64.zip)
+[M-One-1.3.3-mpc-armv7.zip](https://github.com/fullbann/mpc-vst-m-one/releases/download/v1.3.3/M-One-1.3.3-mpc-armv7.zip)
 # Fullban M-One
 
 A Korg M1-style ROM workstation for MPC OS standalone devices (Akai Force, MPC One/Live/X/Key on Gen1; MPC XL, Live III on
@@ -26,7 +26,7 @@ The catalog's desktop installer checks each file before copying it ("Your ROMs a
 ## Install (MPC OS 3.10.1 or later)
 
 1. **Preferences > Enhancements (Beta)**: turn on **Enable Enhancements** and **External Plugin Support**.
-2. Download `M-One-1.3.2.zip` from [Releases](https://github.com/fullbann/mpc-vst-m-one/releases) and unzip it.
+2. Download `M-One-1.3.3.zip` from [Releases](https://github.com/fullbann/mpc-vst-m-one/releases) and unzip it.
 3. Copy the folder `Fullban - VST - M-One` into `VST2 Plugins` at the top of a drive: the internal drive, an SD card or a
    USB drive (make `VST2 Plugins` if it isn't there). One folder works on Gen1 (Force, Live, One, X, Key) and Gen2 (XL, Live III).
 4. Put your ROM files (table above) in `Fullban - VST - M-One/Content/ROMs`.
