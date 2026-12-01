@@ -230,6 +230,10 @@ int Engine::takeChannel() {
         if (v < voiceLimit_) {
             memmove(queue_ + i, queue_ + i + 1, (size_t)(kVoices - 1 - i));
             queue_[kVoices - 1] = (uint8_t)v;
+            // A stolen channel is silenced here and STAYS at the back of the queue. (Before 1 Dec 2026 the caller's
+            // killVoice() moved it to the front, so the very next note or layer stole it straight back: with all
+            // 16 channels busy, chords lost layers and then whole notes.)
+            if (voice_[v].active) { voice_[v].active = false; voice_[v].status = 0; }
             return v;
         }
     }

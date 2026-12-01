@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+- Fix: chords dropping layers and then whole notes once all 16 voices were busy (most noticeable on Double programs
+  such as Universe, played from a keyboard). A stolen voice was being put back at the front of the queue, so the very
+  next note or layer stole it straight back. Stolen voices now stay at the back. Nothing else changed: same sounds,
+  same pages and layout.
+
 ## 1.3.0
 - Force: 8 Q-Links follow the page. Play: tap Quick Edit or Sound (Volume, Sound Select, Reverb, Delay) to pick what they
   control; Browse: one Preset knob; FX: tap Effect 1 or Effect 2. Sound picks are slowed so the knob doesn't race.
