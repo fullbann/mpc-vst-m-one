@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2
+- Fix: updating with `install.sh` deleted your own banks (`Content/Banks/<author>/*.m1b`, e.g. made with `tools/syx2m1b.py`), so the
+  Library went back to showing only the Preview bank. Your own bank files are now kept on every upgrade (the installer says
+  "kept N of your own bank file(s)"), and `uninstall.sh` keeps them too. The shipped Preview bank still updates. 1.3.0 and 1.3.1
+  did delete them: if that happened to you, put your banks back once and they will stay.
+- The plugin itself is the same as 1.3.1 (voice fix included). Only the installer changed.
+
 ## 1.3.1
 - Fix: chords dropping layers and then whole notes once all 16 voices were busy (most noticeable on Double programs
   such as Universe, played from a keyboard). A stolen voice was being put back at the front of the queue, so the very
