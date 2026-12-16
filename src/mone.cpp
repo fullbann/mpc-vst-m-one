@@ -33,6 +33,9 @@ extern "C" {
 #include <time.h>
 #include <strings.h>
 #include <ctype.h>
+#include <string>
+#include <vector>
+#include <algorithm>
 
 
 namespace {
@@ -744,6 +747,7 @@ void name_of(const uint8_t* rec, char* out) {
     out[n] = 0;
 }
 
+#include "presets.inc"   // 1.3.4: MPC preset files from the user's own sounds
 void* create(const char*) {
     build_table();
     rom_init();
@@ -751,6 +755,7 @@ void* create(const char*) {
     if (!m) return nullptr;
     m->bornS = now_s();
     lib_init();
+    presets::start();   // 1.3.4: the MPC preset files, once, in the background
     // A new M-One opens on Library > Fullban > Preview (user, 2026-11-15); a saved project brings back its own choice.
     for (int a = 0; a < g_nAuth; ++a) if (!strcasecmp(g_auth[a].name, "Fullban"))
         for (int b = 0; b < g_auth[a].count; ++b) if (!strcasecmp(g_bank[g_auth[a].first + b].name, "Preview")) { m->libAuthor = a; m->libBank = b; }

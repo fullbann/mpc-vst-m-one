@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4
+- New: M-One's sounds in the MPC's own PRESET menu, sorted into the same categories as the Browse page (Piano, Keys, Organ,
+  Bass ... Drums, Other, Combi). M-One makes these MPC preset files itself, on your MPC, from the sounds you have: the factory
+  programs and combinations from your own ROMs, and every program and combination of every bank in `Content/Banks`. Nothing
+  from the ROMs ships with the plugin. It runs once in the background the first time M-One loads, and again whenever you add
+  or change ROMs or banks; restart the MPC afterwards and the PRESET menu lists them. The on-screen Browse page works as before.
+
 ## 1.3.3
 - New: the project now remembers your sound. Save a project, reopen it, and M-One comes back on the same Factory/Library source,
   author and bank (found by name, so adding or removing banks later doesn't move it), mode, program or combi, volume, the
