@@ -23,6 +23,10 @@ your files from its `Content/ROMs` folder when it starts. Without them it is sil
 
 The catalog's desktop installer checks each file before copying it ("Your ROMs and files").
 
+**Presets in the MPC's PRESET menu, in categories (1.3.4).** M-One builds them on your MPC from your own ROMs and banks; restart the MPC once and they're there.
+
+![M-One presets in the MPC's PRESET menu](docs/screen-presets.png)
+
 ## Install (MPC OS 3.10.1 or later)
 
 1. **Preferences > Enhancements (Beta)**: turn on **Enable Enhancements** and **External Plugin Support**.
