@@ -56,6 +56,10 @@ The catalog's desktop installer checks each file before copying it ("Your ROMs a
 
 Test: `MPC_PLUGIN_FOLDER=<folder with plugin.json and Content/ROMs> tools/test_arm.sh mv` (open-mpc host test under qemu).
 
+## Tips
+
+M-One is free. If you like it, a tip keeps it going: **[ko-fi.com/fullban31313](https://ko-fi.com/fullban31313)**
+
 ## Credits and licence
 
 - Engine: **PicoFaceM1** by Michi71 (GPL-3.0), vendored in `src/m1`. ROM reader: a C++ port of Michi71's
